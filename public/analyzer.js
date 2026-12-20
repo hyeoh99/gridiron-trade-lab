@@ -1,116 +1,216 @@
-const el = id => document.getElementById(id);
-const statusText = message => el('status').textContent = message;
-let players = [], trade;
-const sides = ['A','B'].map(letter => {
-  const panel = document.createElement('section');
-  panel.innerHTML = `<h2>Team ${letter} receives</h2>
-    <label>From roster<select hidden><option value="">All players</option></select></label>
-    <label>Position<select><option value="">All positions</option><option>QB</option><option>RB</option><option>WR</option><option>TE</option></select></label>
-    <label>Player search<input type="search" placeholder="Search by name"></label>
-    <div class="matches"></div><h3>Selected players</h3><div class="picked"></div>`;
-  el('sides').append(panel);
-  const [roster,pos] = panel.querySelectorAll('select');
-  roster.parentElement.hidden = true;
-  const search = panel.querySelector('input');
-  panel.oninput = render;
-  return {panel,roster,pos,search,picked:[]};
-});
+const builder = document.getElementById('builder');
+const scoring = document.getElementById('scoring');
+const superflex = document.getElementById('sf');
+const evaluateButton = document.getElementById('evaluate');
+const saveButton = document.getElementById('save');
+const result = document.getElementById('result');
+const statusMessage = document.getElementById('status');
+
+let players = [];
+let trade = null;
+const teamA = createTeam('A');
+const teamB = createTeam('B');
+
+function createTeam(letter) {
+    const panel = document.createElement('section');
+    panel.innerHTML = `
+        <h2>Team ${letter} receives</h2>
+        <label hidden>From roster<select class="roster"></select></label>
+        <label>Position
+            <select class="position">
+                <option value="">All positions</option>
+                <option>QB</option><option>RB</option><option>WR</option><option>TE</option>
+            </select>
+        </label>
+        <label>Player search<input type="search" placeholder="Search by name"></label>
+        <div class="matches"></div>
+        <h3>Selected players</h3>
+        <div class="picked"></div>`;
+    document.getElementById('sides').append(panel);
+
+    const team = {
+        selected: [],
+        roster: panel.querySelector('.roster'),
+        position: panel.querySelector('.position'),
+        search: panel.querySelector('input'),
+        matches: panel.querySelector('.matches'),
+        picked: panel.querySelector('.picked')
+    };
+    panel.addEventListener('input', () => showMatches(team));
+    return team;
+}
 
 async function request(path, body) {
-  const response = await fetch('/api/'+path,body ? {
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
-  } : {});
-  const data = await response.json().catch(()=>null);
-  if (!response.ok || (!data && response.status!==204))
-    throw Error(data?.error || 'Check the server route /api/'+path.split('?')[0]);
-  return data;
-}
-function reset() {
-  trade = null;
-  el('result').hidden = true;
-  statusText('');
-  render();
-}
-function render() {
-  const used = sides.flatMap(s=>s.picked);
-  const values = [...(trade?.side_a_players || []),...(trade?.side_b_players || [])];
-  for(const {panel,roster,pos,search,picked} of sides) {
-    const matches = panel.querySelector('.matches'), selected = panel.querySelector('.picked');
-    matches.replaceChildren();
-    selected.textContent = picked.length ? '' : 'No players yet';
-    function row(p, added) {
-      const div = document.createElement('div'), button = document.createElement('button');
-      div.className = 'row';
-      const value = values.find(v=>v.id===p.id);
-      div.textContent = p.name+' · '+p.position+' / '+p.team+(value ? ' · '+value.value+' value' : '');
-      button.textContent = added ? 'Remove' : '+ Add';
-      button.setAttribute('aria-label',button.textContent+' '+p.name);
-      button.onclick = () => {
-        if(added) picked.splice(picked.indexOf(p),1);
-        else { picked.push(p); search.value=''; }
-        reset();
-      };
-      div.append(button);
-      (added ? selected : matches).append(div);
+    const options = {};
+    if (body) {
+        options.method = 'POST';
+        options.headers = { 'Content-Type': 'application/json' };
+        options.body = JSON.stringify(body);
     }
-    picked.forEach(p=>row(p,true));
-    const query = search.value.trim().toLowerCase();
-    const ids = roster.value.split(',');
-    if ((query || roster.value || pos.value) && picked.length<8) {
-      const found = players.filter(p=>!used.includes(p) && (!pos.value || p.position===pos.value)
-        && (!roster.value || ids.includes(p.id)) && p.name.toLowerCase().includes(query));
-      if(!found.length) matches.textContent='No matching players';
-      found.slice(0,6).forEach(p=>row(p,false));
-      if(found.length>6) matches.append('Showing 6 of '+found.length+'. Refine your search.');
+
+    const response = await fetch('/api/' + path, options);
+    if (response.status === 204) return;
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+        throw new Error(data?.error || 'Check the server route /api/' + path.split('?')[0]);
     }
-  }
-  el('evaluate').disabled = sides.some(s=>!s.picked.length);
+    return data;
 }
+
+// Prevent edits until the server finishes handling the current action.
 async function run(message, action) {
-  el('builder').disabled = true;
-  el('save').disabled = true;
-  statusText(message);
-  try { await action(); }
-  catch(error) { statusText(error.message); }
-  finally {
-    el('builder').disabled = false;
-    el('save').disabled = false;
-  }
+    builder.disabled = true;
+    saveButton.disabled = true;
+    statusMessage.textContent = message;
+    try {
+        await action();
+    } catch (error) {
+        statusMessage.textContent = error.message;
+    } finally {
+        builder.disabled = players.length === 0;
+        saveButton.disabled = false;
+    }
 }
-el('scoring').onchange = el('sf').onchange = reset;
-el('import').onclick = () => run('Loading league…',async()=>{
-  const data = await request('analyze?leagueId='+encodeURIComponent(el('league').value.trim()));
-  el('scoring').value = data.scoring;
-  el('sf').checked = data.superflex;
-  el('leagueInfo').textContent = data.name+' · '+data.teams.length+' teams · Roster filters are optional.';
-  for(const {roster} of sides) {
-    roster.replaceChildren(new Option('All players',''));
-    for(const t of data.teams) roster.add(new Option('Roster '+t.number,t.ids.join(',') || '-'));
-    roster.hidden = roster.parentElement.hidden = false;
-  }
-  reset();
-});
-el('evaluate').onclick = () => run('Checking weekly values…',async()=>{
-  reset();
-  statusText('Checking weekly values…');
-  const [sideA,sideB] = sides.map(s=>s.picked.map(p=>p.id));
-  trade = await request('analyze',{sideA,sideB,scoring:el('scoring').value,superflex:el('sf').checked});
-  const {side_a_value:a,side_b_value:b} = trade;
-  el('score').textContent = trade.fairness_score+'% fair · Week '+trade.week+', '+trade.season;
-  el('totals').textContent = 'Team A  '+a+' ('+Math.round(100*a/(a+b))+'%)  /  Team B  '+b+' ('+(100-Math.round(100*a/(a+b)))+'%)';
-  document.querySelector('meter').value = a/(a+b);
-  el('summary').textContent = a===b ? 'Both sides receive equal value.' :
-    'Team '+(a>b?'A':'B')+' receives '+Math.abs(a-b).toFixed(1)+' more value points.';
-  el('result').hidden = el('save').hidden = false;
-  statusText('Analysis complete.');
-  render();
-});
-el('save').onclick = () => run('Saving…',async()=>{
-  await request('trades',trade);
-  el('save').hidden = true;
-  statusText('Trade saved.');
-});
-run('Loading NFL players…',async()=>{
-  players = await request('analyze');
-  reset();
-}).finally(()=>{ if(!players.length) el('builder').disabled=true; });
+
+function changeSelection(team, player, selected) {
+    if (selected) {
+        team.selected = team.selected.filter(item => item.id !== player.id);
+    } else {
+        team.selected.push(player);
+        team.search.value = '';
+    }
+    resetTrade();
+}
+
+function playerRow(team, player, selected) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.textContent = `${player.name} · ${player.position} / ${player.team}`;
+    if (trade && selected) {
+        const scores = team === teamA ? trade.side_a_players : trade.side_b_players;
+        const score = scores.find(item => item.id === player.id);
+        row.textContent += ' · ' + score.value + ' value';
+    }
+
+    const button = document.createElement('button');
+    button.textContent = selected ? 'Remove' : '+ Add';
+    button.setAttribute('aria-label', button.textContent + ' ' + player.name);
+    button.addEventListener('click', () => changeSelection(team, player, selected));
+    row.append(button);
+    return row;
+}
+
+function showMatches(team) {
+    team.matches.replaceChildren();
+    const name = team.search.value.trim().toLowerCase();
+    const position = team.position.value;
+    const roster = team.roster.value;
+    if (!name && !position && !roster) return;
+    if (team.selected.length >= 8) return;
+
+    const rosterIds = roster.split(',');
+    const used = teamA.selected.concat(teamB.selected);
+    const matches = players.filter(player => {
+        if (used.includes(player)) return false;
+        if (position && player.position !== position) return false;
+        if (roster && !rosterIds.includes(player.id)) return false;
+        return player.name.toLowerCase().includes(name);
+    });
+
+    if (!matches.length) team.matches.textContent = 'No matching players';
+    for (const player of matches.slice(0, 6)) {
+        team.matches.append(playerRow(team, player, false));
+    }
+    if (matches.length > 6) {
+        team.matches.append('Showing 6 of ' + matches.length + '. Refine your search.');
+    }
+}
+
+function showTeams() {
+    for (const team of [teamA, teamB]) {
+        showMatches(team);
+        team.picked.textContent = team.selected.length ? '' : 'No players yet';
+        for (const player of team.selected) {
+            team.picked.append(playerRow(team, player, true));
+        }
+    }
+    evaluateButton.disabled = !teamA.selected.length || !teamB.selected.length;
+}
+
+// An old result can no longer be saved after changing players or scoring.
+function resetTrade() {
+    trade = null;
+    result.hidden = true;
+    statusMessage.textContent = '';
+    showTeams();
+}
+
+async function importLeague() {
+    const id = document.getElementById('league').value.trim();
+    const league = await request('analyze?leagueId=' + encodeURIComponent(id));
+    scoring.value = league.scoring;
+    superflex.checked = league.superflex;
+    document.getElementById('leagueInfo').textContent =
+        `${league.name} · ${league.teams.length} teams · Roster filters are optional.`;
+
+    for (const team of [teamA, teamB]) {
+        team.roster.replaceChildren(new Option('All players', ''));
+        for (const roster of league.teams) {
+            const ids = roster.ids.join(',') || '-';
+            team.roster.add(new Option('Roster ' + roster.number, ids));
+        }
+        team.roster.parentElement.hidden = false;
+    }
+    resetTrade();
+}
+
+async function evaluateTrade() {
+    trade = await request('analyze', {
+        sideA: teamA.selected.map(player => player.id),
+        sideB: teamB.selected.map(player => player.id),
+        scoring: scoring.value,
+        superflex: superflex.checked
+    });
+
+    const totalA = trade.side_a_value;
+    const totalB = trade.side_b_value;
+    const shareA = totalA / (totalA + totalB);
+    const percentA = Math.round(shareA * 100);
+    document.getElementById('score').textContent =
+        `${trade.fairness_score}% fair · Week ${trade.week}, ${trade.season}`;
+    document.getElementById('totals').textContent =
+        `Team A  ${totalA} (${percentA}%)  /  Team B  ${totalB} (${100 - percentA}%)`;
+    document.querySelector('meter').value = shareA;
+
+    const summary = document.getElementById('summary');
+    if (totalA === totalB) {
+        summary.textContent = 'Both sides receive equal value.';
+    } else {
+        const winner = totalA > totalB ? 'A' : 'B';
+        const difference = Math.abs(totalA - totalB).toFixed(1);
+        summary.textContent = `Team ${winner} receives ${difference} more value points.`;
+    }
+    result.hidden = false;
+    saveButton.hidden = false;
+    statusMessage.textContent = 'Analysis complete.';
+    showTeams();
+}
+
+async function saveTrade() {
+    await request('trades', trade);
+    saveButton.hidden = true;
+    statusMessage.textContent = 'Trade saved.';
+}
+
+async function loadPlayers() {
+    players = await request('analyze');
+    resetTrade();
+    if (!players.length) statusMessage.textContent = 'No players available. Please reload.';
+}
+
+scoring.addEventListener('change', resetTrade);
+superflex.addEventListener('change', resetTrade);
+document.getElementById('import').addEventListener('click', () => run('Loading league…', importLeague));
+evaluateButton.addEventListener('click', () => run('Checking weekly values…', evaluateTrade));
+saveButton.addEventListener('click', () => run('Saving…', saveTrade));
+run('Loading NFL players…', loadPlayers);
