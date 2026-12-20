@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade Analyzer | Gridiron Trade Lab</title>
+<link rel="stylesheet" href="analyzer.css">
+<script defer src="analyzer.js"></script>
+<main>
+<header>GRIDIRON <strong>TRADE LAB</strong></header>
+<h1>Trade Analyzer</h1>
+<p>Compare this week's projected value. Add up to eight players on each side.</p>
+<fieldset id="builder" disabled>
+<section class="settings">
+<label>Scoring<select id="scoring"><option value="HALF">Half-PPR</option><option>PPR</option><option value="STD">Standard</option></select></label>
+<label><input type="checkbox" id="sf"> Superflex</label>
+<label>Sleeper league ID (optional)<input id="league" inputmode="numeric" placeholder="Enter numeric ID"></label>
+<button id="import">Import league</button>
+</section>
+<p id="leagueInfo"></p>
+<div id="sides"></div>
+<button id="evaluate">Evaluate trade →</button>
+</fieldset>
+<p role="status" id="status">Loading NFL players…</p>
+<section id="result" hidden>
+<h2 id="score"></h2>
+<div id="totals"></div>
+<meter aria-label="Team A share of value" min="0" max="1"></meter>
+<p id="summary"></p>
+<button id="save">Save trade</button>
+</section>
+<details><summary>How is value calculated?</summary>
+<p>Weekly FantasyPros position rank contributes up to 60 points. Projected fantasy points contribute up to 40, capped at 25 projected points. Superflex adds 30% to QB values. Fairness divides the lower total by the higher one. The bar shows Team A's share in green. This estimate excludes future weeks and team needs.</p></details>
+</main>
+</html>
