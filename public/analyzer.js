@@ -7,6 +7,8 @@ const result = document.getElementById('result');
 const statusMessage = document.getElementById('status');
 
 let players = [];
+let playerSearch;
+let valueChart;
 let trade = null;
 const teamA = createTeam('A');
 const teamB = createTeam('B');
@@ -110,11 +112,15 @@ function showMatches(team) {
 
     const rosterIds = roster.split(',');
     const used = teamA.selected.concat(teamB.selected);
-    const matches = players.filter(player => {
+    let candidates = players;
+    if (name && playerSearch) {
+        candidates = playerSearch.search(name).map(result => result.item);
+    }
+    const matches = candidates.filter(player => {
         if (used.includes(player)) return false;
         if (position && player.position !== position) return false;
         if (roster && !rosterIds.includes(player.id)) return false;
-        return player.name.toLowerCase().includes(name);
+        return Boolean(playerSearch) || player.name.toLowerCase().includes(name);
     });
 
     if (!matches.length) team.matches.textContent = 'No matching players';
@@ -164,6 +170,31 @@ async function importLeague() {
     resetTrade();
 }
 
+function drawChart(totalA, totalB) {
+    // The totals above the chart also work when the library is unavailable.
+    if (!window.Chart) return;
+    document.getElementById('chart').hidden = false;
+    if (valueChart) valueChart.destroy();
+    valueChart = new Chart(document.querySelector('#chart canvas'), {
+        type: 'bar',
+        data: {
+            labels: ['Team A', 'Team B'],
+            datasets: [{
+                label: 'Trade value',
+                data: [totalA, totalB],
+                backgroundColor: ['#07815b', '#6860c2'],
+                borderRadius: 5
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true } }
+        }
+    });
+}
+
 async function evaluateTrade() {
     trade = await request('analyze', {
         sideA: teamA.selected.map(player => player.id),
@@ -180,7 +211,7 @@ async function evaluateTrade() {
         `${trade.fairness_score}% fair · Week ${trade.week}, ${trade.season}`;
     document.getElementById('totals').textContent =
         `Team A  ${totalA} (${percentA}%)  /  Team B  ${totalB} (${100 - percentA}%)`;
-    document.querySelector('meter').value = shareA;
+
 
     const summary = document.getElementById('summary');
     if (totalA === totalB) {
@@ -191,6 +222,7 @@ async function evaluateTrade() {
         summary.textContent = `Team ${winner} receives ${difference} more value points.`;
     }
     result.hidden = false;
+    drawChart(totalA, totalB);
     saveButton.hidden = false;
     statusMessage.textContent = 'Analysis complete.';
     showTeams();
@@ -204,6 +236,9 @@ async function saveTrade() {
 
 async function loadPlayers() {
     players = await request('analyze');
+    if (window.Fuse) {
+        playerSearch = new Fuse(players, { keys: ['name'], threshold: 0.3, ignoreLocation: true });
+    }
     resetTrade();
     if (!players.length) statusMessage.textContent = 'No players available. Please reload.';
 }

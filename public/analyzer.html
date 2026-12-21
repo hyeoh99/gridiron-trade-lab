@@ -4,11 +4,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade Analyzer | Gridiron Trade Lab</title>
 <link rel="stylesheet" href="analyzer.css">
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js" integrity="sha384-b0GXujLkk9eYYSmcSfoyZbfyElGAQnDyY0skCHSG6w3JgTMFnz11ggrTAr7seu9f" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/fuse.js@7.1.0/dist/fuse.min.js" integrity="sha384-P/y/5cwqUn6MDvJ9lCHJSaAi2EoH3JSeEdyaORsQMPgbpvA+NvvUqik7XH2YGBjb" crossorigin="anonymous"></script>
 <script defer src="analyzer.js"></script>
 <main>
-<header>GRIDIRON <strong>TRADE LAB</strong></header>
+<header>GRIDIRON <strong>TRADE LAB</strong><nav aria-label="Main">
+<a href="/">Home</a>
+<a href="analyzer.html" aria-current="page">Analyzer</a>
+<a href="dashboard.html">Dashboard</a>
+<a href="about.html">About</a>
+</nav></header>
 <h1>Trade Analyzer</h1>
 <p>Compare this week's projected value. Add up to eight players on each side.</p>
+<p>Weekly data covers up to 10 players per position. Try Jaxon Smith-Njigba and Ja’Marr Chase.</p>
 <fieldset id="builder" disabled>
 <section class="settings">
 <label>Scoring<select id="scoring"><option value="HALF">Half-PPR</option><option>PPR</option><option value="STD">Standard</option></select></label>
@@ -24,11 +32,11 @@
 <section id="result" hidden>
 <h2 id="score"></h2>
 <div id="totals"></div>
-<meter aria-label="Team A share of value" min="0" max="1"></meter>
+<div id="chart" hidden><canvas aria-hidden="true"></canvas></div>
 <p id="summary"></p>
-<button id="save">Save trade</button>
+<button id="save">Save trade</button> <a href="dashboard.html">View shared history</a>
 </section>
 <details><summary>How is value calculated?</summary>
-<p>Weekly FantasyPros position rank contributes up to 60 points. Projected fantasy points contribute up to 40, capped at 25 projected points. Superflex adds 30% to QB values. Fairness divides the lower total by the higher one. The bar shows Team A's share in green. This estimate excludes future weeks and team needs.</p></details>
+<p>Weekly FantasyPros position rank contributes up to 60 points. Projected fantasy points contribute up to 40, capped at 25 projected points. Superflex adds 30% to QB values. Fairness divides the lower total by the higher one. This estimate excludes future weeks and team needs.</p></details>
 </main>
 </html>

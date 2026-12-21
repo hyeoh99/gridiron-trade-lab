@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard | Gridiron Trade Lab</title>
+<link rel="stylesheet" href="analyzer.css">
+<script defer src="dashboard.js"></script>
+</head>
+<body>
+<main>
+<header>GRIDIRON <strong>TRADE LAB</strong><nav aria-label="Main">
+<a href="/">Home</a>
+<a href="analyzer.html">Analyzer</a>
+<a href="dashboard.html" aria-current="page">Dashboard</a>
+<a href="about.html">About</a>
+</nav></header>
+<h1>Saved trades</h1>
+<p>The latest 20 trades saved by all visitors, newest first.</p>
+<div class="tools"><a href="analyzer.html">Build a trade →</a><button id="refresh">Refresh</button></div>
+<p role="status" id="message">Loading trades…</p>
+<div id="history"></div>
+<template id="card">
+<section>
+<div class="eyebrow"></div>
+<h2></h2>
+<div class="grid">
+<div><strong>Team A receives</strong><ul></ul></div>
+<div><strong>Team B receives</strong><ul></ul></div>
+</div>
+<p></p>
+</section>
+</template>
+</main>
+</body>
+</html>

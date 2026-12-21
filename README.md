@@ -1,71 +1,61 @@
 # Gridiron Trade Lab
 
-A fantasy football trade analyzer, it picks the players on each side of a trade, then you could potentially import your Sleeper league settings if you have one, then you get  score based on the weeks projections and other variables
+[Live site](https://gridiron-trade-lab.vercel.app/) · [Trade Analyzer](https://gridiron-trade-lab.vercel.app/analyzer.html) · [Developer Manual](#developer-manual) · [Manual in docs](docs/developer-manual.md)
 
-**Live site:** https://gridiron-trade-lab.vercel.app
-**Course:** INST377 Final Project
-**Team:** Hagan Yeoh, Alex Tang
+**INST377 Final Project** by Hagan Yeoh and Alex Tang
 
-## Description
+## What it does
 
-Essentially This helps fantasy football players decide whether or not a trade is fair. You can make the trade from the sleeper player database, and then the app pulls weekly rankings and projected points from fantasy pros for the leageus scoring format, and then calculates a value for each player and then reports it on the side as total value and a fairness percentage, and you can also save trades to a database and review saved ones in your dashboard.
+Gridiron Trade Lab helps fantasy football managers compare offers for the current NFL week. Choose Standard, Half-PPR or PPR scoring and optionally enable Superflex. You can also enter a Sleeper league ID to import settings and filter by roster.
 
-## Target Browsers
+Add one to eight players per side in the Analyzer. Check the value chart and fairness score, then save the comparison to the shared Dashboard. Everyone can see the latest 20 trades. The About page explains the model and its limits.
 
-Desktop: current versions of Chrome, and Safari
+## Target browsers
 
-## Developer Manual
-
-See [Developer Manual](#developer-manual) below, also saved at [`docs/developer-manual.md`](docs/developer-manual.md).
+We target current desktop Chrome, Edge, Firefox and Safari. The layout also adapts to narrow screens. See the manual for test coverage.
 
 ---
 
-# Developer Manual
+## Developer Manual
 
-This section is for developers taking over the project, assumeing you know Node.js and web basics
+### Project layout
 
-## Tech Stack
+Vercel serves static pages from `public/` and runs Node.js functions in `api/`. Browser requests for application data use Fetch through the backend. Only server code accesses Supabase, Sleeper and FantasyPros.
 
-- **Front end:** HTML, CSS, vanilla JavaScript (`/public`) using the Fetch API. Libraries: **[Chart.js, second library]**
-- **Back end:** Node.js serverless functions (`/api`) deployed on Vercel
-- **Database:** Supabase (Postgres)
-- **External APIs:** Sleeper (no key) and FantasyPros (API key)
+| File | Responsibility |
+| --- | --- |
+| `public/index.html`, `public/about.html` | Home and scoring guide |
+| `public/analyzer.html`, `public/analyzer.js` | League import, player search, comparison and save |
+| `public/dashboard.html`, `public/dashboard.js` | Read and refresh shared history |
+| `public/analyzer.css` | Shared layout, forms and responsive styles |
+| `api/analyze.js` | Player list, league settings, scoring and caching |
+| `api/trades.js` | Supabase reads and writes |
 
-## Project Structure
+The analyzer loads Chart.js 4.4.9 for the horizontal value chart and Fuse.js 7.1.0 for fuzzy player search from jsDelivr. Update integrity hashes when changing versions. If the CDN is unavailable, text totals and substring search remain available.
 
-```
-api/analyze.js      Sleeper + FantasyPros logic, player list, league import, trade scoring
-api/trades.js       Saves and loads trades in Supabase
-public/             Front-end pages, CSS, and JavaScript
-scripts/            analyze.test.cjs (tests) and check-key.cjs (FantasyPros key check)
-docs/               Documentation
-```
+### Install
 
-## Install
+Use Node.js 24 with npm, a FantasyPros API key and a Supabase project.
 
-Requirements: Node.js 18 or newer (the code uses the built-in `fetch`), npm, a Supabase project, and a FantasyPros API key
-
-```bash
+```sh
 git clone https://github.com/hyeoh99/gridiron-trade-lab.git
 cd gridiron-trade-lab
-npm install
+npm ci
 ```
 
-### Environment variables
+Create a git-ignored `.env` in the root. Use your own development project for local writes. Never commit credentials or put secret keys in public scripts.
 
-Create a `.env` file in the project root (it is git-ignored) and set the same three variables in Vercel under Settings → Environment Variables:
-
-```
+```dotenv
 FANTASYPROS_API_KEY=your-fantasypros-key
-SUPABASE_URL=https://nvnhrvyhyygyeghpbqtr.supabase.co
-SUPABASE_KEY=your-supabase-secret-key
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_KEY=your-server-secret
 ```
 
-`SUPABASE_KEY` is the server-side **secret** key. Never expose it in front-end code or commit it
+The deployed project uses `SUPABASE_URL=https://nvnhrvyhyygyeghpbqtr.supabase.co`. The server uses a privileged secret key. The application exposes recent trades publicly through its own API.
 
-### Database setup
+### Database
 
-Run this once in the Supabase SQL Editor:
+For a new database, run this once in the Supabase SQL Editor. Skip it if the table already exists.
 
 ```sql
 create table saved_trades (
@@ -85,68 +75,68 @@ alter table saved_trades enable row level security;
 grant all on table saved_trades to service_role;
 ```
 
-Row-level security is on with no policies, so only the server (using the secret key) can read or write the table
+### Run and deploy
 
-## Run the Application
+Run `npx vercel dev` from the root. Sign in and link to the correct project if prompted. Open the printed address, usually [localhost:3000](http://localhost:3000/). A static file server alone cannot run the API.
 
+For Vercel, use the repository root, Other preset, no build command and `public` as the output directory. Configure the three variables in each environment that needs full functionality. Redeploy after changing variables. Merges into `main` trigger production deployments. Verify the home page, analyzer and dashboard after deployment.
 
-```bash
-npx vercel dev
+### Tests
+
+Run these from the repository root.
+
+```sh
+node --test scripts/analyze.test.cjs
+node --env-file=.env scripts/check-key.cjs 2026 15
 ```
 
-Then open http://localhost:3000/analyzer.html. The app is deployed automatically by Vercel when changes are merged to `main`
+The first command uses fixed API responses to check scoring and invalid input. The second contacts FantasyPros for a specific season and week. Substitute another regular-season week if needed.
 
-## Run the Tests
+For browser tests, install Playwright locally and its Firefox and WebKit builds. Chrome and Edge use installed desktop browsers.
 
-**[Confirm the command.]**
-
-```bash
-node scripts/analyze.test.cjs
+```sh
+npm install --no-save playwright
+npx playwright install firefox webkit
+node scripts/browser-check.cjs
 ```
 
-To check that the FantasyPros key works: `node scripts/check-key.cjs`.
+Pass browser names to run a subset, for example `node scripts/browser-check.cjs chrome webkit`. The test loads real page files and CDN libraries with simulated backend responses. It checks navigation, search, chart data, saving, dashboard states and horizontal overflow at 1280 and 375 pixels. Chrome and WebKit passed locally. Edge and Firefox closed at startup in the test environment. WebKit coverage does not confirm Safari compatibility.
 
-## API Reference
+For a live integration check, use a test database, compare two ranked players, save once and refresh Dashboard. Check that player names, totals and fairness match. Saving writes a real row.
 
-All endpoints are under `/api`, Errors return JSON as `{ "error": "message" }`
+### API reference
 
-### `GET /api/analyze`
-Returns the list of active NFL players (QB, RB, WR, TE) from Sleeper, as `[{ id, name, team, position }]`, cached on the server for 24 hours
+Send JSON with `Content-Type: application/json` for POST requests. Errors use `{"error":"message"}`.
 
-### `GET /api/analyze?leagueId={id}`
-Imports a Sleeper league by its numeric ID, returns `{ name, scoring, superflex, teams }`, where `scoring` is `STD`, `HALF`, or `PPR`, leagues with custom reception scoring dont work
+| Method and path | Input and result |
+| --- | --- |
+| GET `/api/analyze` | Returns an array of active QB, RB, WR and TE records with id, name, team and position. |
+| GET `/api/analyze?leagueId=123` | Supply a numeric Sleeper ID. Returns league name, scoring, superflex and teams with roster numbers and player IDs. |
+| POST `/api/analyze` | Send the body below with one to eight unique Sleeper IDs per side. Returns season, week, scoring, superflex, side_a_players, side_b_players, side_a_value, side_b_value and fairness_score. |
+| GET `/api/trades` | Returns up to 20 saved rows ordered by created_at, newest first. Player arrays are stored as side_a and side_b. |
+| POST `/api/trades` | Send the entire analysis result. The server extracts IDs, recomputes values and inserts a row. Returns the saved row with HTTP 201. |
 
-### `POST /api/analyze`
-Scores a trade. Body:
+Example analysis request using Half-PPR. Other scoring codes are `STD` and `PPR`.
 
 ```json
-{ "sideA": ["playerId"], "sideB": ["playerId"], "scoring": "HALF", "superflex": false }
+{"sideA":["9488"],"sideB":["7564"],"scoring":"HALF","superflex":false}
 ```
 
-Each side takes 1–8 unique player IDs, then returns the week and season, each side's scored players, `side_a_value`, `side_b_value`, and `fairness_score` (0–100)
+Invalid trades return 400, unsupported methods return 405 and incomplete weekly player data returns 422. Check database access for 500, upstream availability for 502 and server configuration or season status for 503.
 
-### `GET /api/trades`
-Returns the 20 most recently saved trades from Supabase newest to oldest
+### Scoring
 
-### `POST /api/trades`
-Saves a trade to Supabase, then it sends the result object returned by `POST /api/analyze`. The server **recomputes** the trade from the player IDs rather than just simply trusting the submitted values, and then it returns the saved row with status 201.
+Match players within a position by normalized name and team. Add `60 / sqrt(1 + (rank - 1) / 10)` to `40 * clamp(points, 0, 25) / 25`. Multiply quarterback values by 1.3 in Superflex. Round each player to one decimal before summing. Fairness is the smaller total divided by the larger total, expressed as a rounded percentage.
 
-## How Values Are Calculated
+### Known bugs and limitations
 
-For each player: `rankValue = 60 / sqrt(1 + (rank - 1) / 10)` plus `projectionValue = 40 * (min(points, 25) / 25)`. For Superflex leagues the QB values are multiplied by 1.3, and then a side total is the sum of its player values, and the fairness score is the smaller total divided by the larger total in percentage format, and then the players are matched between Sleeper and FantasyPros by a normalized name and team, since the two APIs use different IDs
+- Live scoring needs a regular-season week. The free FantasyPros account returns ten entries per position per list. The ranking and projection lists can differ.
+- Suffixes, team changes and unusual names can prevent a match. Custom reception scoring is unsupported.
+- Sleeper players are cached for 24 hours per running instance. Cold starts reset the cache. Provider rate limits can interrupt scoring.
+- Saved trades are shared. There are no accounts or private histories.
 
-## Known Bugs and Limitations
+### Roadmap
 
-- Analysis only works during the regular season, because it uses weekly rankings and projections before playoffs start
-- FantasyPros limits each weekly list, so lower-ranked players might return "No complete weekly data."
-- Player matching by name and team can miss players with unusual name formats or recent team changes
-- Caching is in server memory so it resets on each cold start of a serverless function
-- Saved trades are shared and there is no user login
-
-## Roadmap
-
-- User accounts so each person sees only their own saved trades
-- Dynasty support: draft pick values using Sleeper's traded picks endpoint
-- Past trade context using Sleeper's league transactions
-- Custom scoring leagues beyond Standard, Half-PPR, and PPR
-- Stored FantasyPros snapshots to keep working in the offseason
+1. Add sign-in and restrict trade histories by owner.
+2. Store dated projections for offseason comparisons and reduce repeated provider calls.
+3. Support custom scoring and dynasty draft picks.
