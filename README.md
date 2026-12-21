@@ -57,7 +57,7 @@ Create a `.env` file in the project root (it is git-ignored) and set the same th
 
 ```
 FANTASYPROS_API_KEY=your-fantasypros-key
-SUPABASE_URL=https://your-project-id.supabase.co
+SUPABASE_URL=https://nvnhrvyhyygyeghpbqtr.supabase.co
 SUPABASE_KEY=your-supabase-secret-key
 ```
 
